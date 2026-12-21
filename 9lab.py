@@ -510,7 +510,7 @@ def bwrap_args(run_dir, *, net=False, work='bind', env=None, tmpfs_size='6710886
 
 def interp_cmd(lang, run_dir, trace=None, extra=None):
     """Command to run the script inside the sandbox; strace wrapper if asked."""
-    inner = [INTERP.get(lang, '/bin/bash'), f'/work/script{lang_ext(lang)}']
+    inner = [INTERP.get(lang, '/bin/bash'), f'/tmp/9lab-script{lang_ext(lang)}']
     if extra:
         inner += list(extra)
     if trace:
@@ -531,15 +531,21 @@ def can_trace():
 
 
 def run_isolated(path, lang, run_dir, *, trace=False, canary=False, work='bind',
-                 env=None, args=(), stdin=None, timeout=RUN_TIMEOUT, monitor=None):
+                 env=None, args=(), stdin=None, timeout=RUN_TIMEOUT, monitor=None,
+                 tmpfs_size='67108864'):
     """Run the script inside a disposable bwrap namespace. Returns a dict."""
     workdir = run_dir / 'work'
     workdir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(path, workdir / ('script' + lang_ext(lang)))
     if canary:
         seed_canary(workdir)
-    cmd = bwrap_args(run_dir, work=work, env=env) + interp_cmd(
-        lang, run_dir, trace=trace and can_trace(), extra=args)
+    cmd = bwrap_args(run_dir, work=work, env=env, tmpfs_size=tmpfs_size)
+    # The script is bound read-only under the live /tmp mount — outside /work,
+    # so chaos modes that mask or shrink the workspace still find it, and no
+    # new directory is needed after --remount-ro.
+    cmd = cmd[:-1] + ['--ro-bind', str(path.resolve()),
+                      '/tmp/9lab-script' + lang_ext(lang)] + cmd[-1:]
+    cmd += interp_cmd(lang, run_dir, trace=trace and can_trace(), extra=args)
     before = snapshot(workdir)
     t0 = time.time()
     try:
@@ -1442,11 +1448,13 @@ def cmd_chaos(args):
         run_dir = new_run('chaos')
         kill = opts.pop('kill_after', None)
         if kill:
-            # run normally then send SIGKILL partway
+            # run normally then send SIGKILL partway — same binds as run_isolated
             workdir = run_dir / 'work'
             workdir.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, workdir / ('script' + lang_ext(lang)))
-            cmd = bwrap_args(run_dir) + interp_cmd(lang, run_dir)
+            cmd = bwrap_args(run_dir)
+            cmd = cmd[:-1] + ['--ro-bind', str(path.resolve()),
+                              '/tmp/9lab-script' + lang_ext(lang)] + cmd[-1:]
+            cmd += interp_cmd(lang, run_dir)
             p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             time.sleep(kill)
             p.send_signal(signal.SIGKILL)
