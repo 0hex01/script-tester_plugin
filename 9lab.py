@@ -561,14 +561,25 @@ def run_isolated(path, lang, run_dir, *, trace=False, canary=False, work='bind',
     after = snapshot(workdir)
     diff = fs_diff(before, after)
     trace_events = parse_trace(workdir / '.trace.log') if trace and can_trace() else {}
+    canary_hits = []
+    if canary:
+        for rel in diff['new'] + diff['changed']:
+            f = workdir / rel
+            try:
+                if f.is_file() and f.stat().st_size < 1_048_576 and \
+                        'CANARY' in f.read_text(errors='replace').upper():
+                    canary_hits.append(rel)
+            except OSError:
+                pass
     return {'rc': rc, 'out': out.decode('utf-8', 'replace'), 'elapsed': elapsed,
-            'dir': run_dir, 'fs': diff, 'trace': trace_events}
+            'dir': run_dir, 'fs': diff, 'trace': trace_events,
+            'canary_hits': canary_hits}
 
 
 def snapshot(root):
     snap = {}
     for p in Path(root).rglob('*'):
-        if p.is_file() and not p.name.startswith('.'):
+        if p.is_file() and p.name != '.trace.log':
             try:
                 st = p.stat()
                 snap[str(p.relative_to(root))] = (st.st_size, st.st_mtime_ns,
@@ -1278,11 +1289,15 @@ def cmd_canary(args):
     run_dir = new_run('canary')
     r = run_isolated(path, lang, run_dir, trace=True, canary=True, timeout=RUN_TIMEOUT)
     hits = r['trace'].get('canary', [])
+    staged = r.get('canary_hits', [])
     print()
-    if hits:
-        print('  [ALERT] Script touched canary material:')
-        for h in hits:
-            print(f'    {h}')
+    if hits or staged:
+        if hits:
+            print('  [ALERT] Script touched canary material:')
+            for h in hits:
+                print(f'    {h}')
+        for s in staged:
+            print(f'  [ALERT] Canary content staged into a new file → {s}')
     else:
         print('  [OK]    No canary access detected')
     leaks = [l for l in r['out'].splitlines() if 'CANARY' in l.upper()]
@@ -1619,7 +1634,8 @@ def build_report(path, text, lang):
                          timeout=RUN_TIMEOUT, monitor=mon)
         mon.finish()
         ghost = {'fs': r['fs'], 'trace': r['trace'], 'rc': r['rc'],
-                 'elapsed': r['elapsed'], 'rss': mon.samples, 'out': r['out']}
+                 'elapsed': r['elapsed'], 'rss': mon.samples, 'out': r['out'],
+                 'canary_hits': r.get('canary_hits', [])}
     risk = risk_score(allf)
     bugs = len(allf.get('logic', [])) + len(allf.get('errors', [])) + len(allf.get('race', []))
     quality = max(0, 100 - bugs * 8 - len(allf.get('deadcode', [])) * 2 - len(syn) * 15)
@@ -1651,7 +1667,7 @@ def render_text_report(name, rep):
     for label, n in counts:
         out.append(f'  {label:<32} {n}')
     canary = bool(ghost.get('trace', {}).get('canary')) or \
-        'CANARY' in ghost.get('out', '').upper()
+        bool(ghost.get('canary_hits')) or 'CANARY' in ghost.get('out', '').upper()
     persist = bool(ghost.get('trace', {}).get('persist') or allf.get('persistence'))
     out.append(f'  Canary credential access           {"Detected" if canary else "None"}')
     out.append(f'  Persistence attempts               {"Detected" if persist else "None"}')
@@ -1759,7 +1775,7 @@ def test_items(path, text, lang, rep):
                   f'{len(dist)} portability finding(s)' if dist else 'portable'))
     # dynamic — derived from the single instrumented run
     nw, wr, ex = len(t.get('net', [])), len(t.get('writes', [])), len(t.get('exec', []))
-    canary = len(t.get('canary', [])) + \
+    canary = len(t.get('canary', [])) + len(ghost.get('canary_hits', [])) + \
         (1 if 'CANARY' in ghost.get('out', '').upper() else 0)
     items.append(('9ghost', 'high' if canary else 'warn' if nw or wr else 'ok',
                   f'{wr} writes, {nw} net, {ex} execs'))
