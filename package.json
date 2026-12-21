@@ -1,0 +1,37 @@
+{
+  "name": "@0hex01/script-tester-plugin",
+  "version": "1.0.0",
+  "description": "9lab — script security analysis and testing laboratory for Terminal9: static analysis, deobfuscation, disposable bubblewrap ghost execution, digital canary, chaos testing and behavioral fingerprinting <https://terminal9.neocities.org/9lab.html>",
+  "files": [
+    "9lab.bash",
+    "9lab.py",
+    "9lab-report.so",
+    "Makefile",
+    "include",
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0hex01/script-tester_plugin.git"
+  },
+  "keywords": [
+    "terminal9",
+    "script",
+    "analysis",
+    "sandbox",
+    "bubblewrap",
+    "security",
+    "testing",
+    "plugin"
+  ],
+  "author": "0hex01 (Michael McClure)",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/0hex01/script-tester_plugin/issues"
+  },
+  "homepage": "https://terminal9.neocities.org/9lab.html"
+}
