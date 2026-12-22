@@ -12,19 +12,45 @@ available (syscall-level observation); everything else degrades cleanly.
 
 ## Install
 
+### From the tarball
+
 ```sh
-make            # builds 9lab-report.so (GTK report window)
-make install    # copies the bundle into ~/.config/terminal9/plugins
+tar -xzf 9lab-1.0.tar.gz
+cd 9lab-1.0
 ```
 
-or from inside a Terminal9 pane:
+Then either let Terminal9 do it — inside any Terminal9 pane:
 
 ```sh
-plugin /path/to/9lab.bash
+plugin /path/to/9lab-1.0/9lab.bash
+```
+
+or copy the bundle manually (equivalent to `make install`):
+
+```sh
+mkdir -p ~/.config/terminal9/plugins
+cp 9lab.bash 9lab.py 9lab-report.so ~/.config/terminal9/plugins/
+```
+
+The tarball ships a prebuilt x86-64 `9lab-report.so` (the GTK report
+window). On another architecture — or if you simply prefer — rebuild it
+first (`libgtk-3-dev` and `libgmodule-2.0` headers required):
+
+```sh
+make            # rebuilds 9lab-report.so in place, then install as above
 ```
 
 Open a new pane afterwards. `delete plugins` removes the bundle via the
 cleanup manifest.
+
+### From source
+
+```sh
+git clone https://github.com/0hex01/script-tester_plugin
+cd script-tester_plugin
+make            # builds 9lab-report.so (GTK report window)
+make install    # copies the bundle into ~/.config/terminal9/plugins
+```
 
 ## Commands
 
@@ -87,6 +113,44 @@ cleanup manifest.
 | `9report script.sh` | Aggregated report (`--gui`, `--json f`, `--html f`) |
 | `9test script.sh` | Test all — opens the GTK monitor dashboard, one risk widget per command |
 | `9full script.sh` | Everything, in order |
+
+## Usage examples
+
+Triage an installer you just downloaded:
+
+```sh
+9scan ~/Downloads/setup.sh        # every static check at once
+9deobfuscate ~/Downloads/setup.sh # decode embedded payloads safely
+```
+
+Watch a script run without letting it touch anything:
+
+```sh
+9ghost install.sh    # disposable run; lists every attempted write/exec/connect
+9canary install.sh   # same, but seeded with fake SSH keys and credentials
+9simnet install.sh   # what it would have sent, with no real internet
+```
+
+Find the difference after an upstream update:
+
+```sh
+9compare tool-1.2.sh tool-1.3.sh
+```
+
+Chaos-test your own scripts:
+
+```sh
+9chaos backup.sh     # read-only fs, tiny disk, restricted PATH, killed mid-run
+9fuzz backup.sh      # malformed args and stdin
+9profile backup.sh   # CPU/RAM/IO profile of an isolated run
+```
+
+Full battery plus the GTK monitor dashboard:
+
+```sh
+9full suspect.sh     # every analyzer, then opens the report window
+9test suspect.sh     # straight to the dashboard — one gauge per command
+```
 
 ## Safety model
 
