@@ -120,18 +120,18 @@ class ScriptCase(unittest.TestCase):
         lines = payload.splitlines()
         self.assertEqual(lines[0], '9lab-gui-v1')
         self.assertIn('risk=42', lines)
-        self.assertIn('item|9malware|high|1 finding(s)', lines)
+        self.assertIn('item|9malware|high|1 finding(s)|77', lines)
         self.assertTrue(any(l.startswith('finding|high|malicious|3|') for l in lines))
 
     def test_test_items_cover_commands(self):
         rep = {'lang': 'bash', 'findings': lab.scan(self.evil), 'ghost': {},
                'risk': 70, 'quality': 60, 'lines': 9, 'syntax_errors': 0}
         items = lab.test_items(self.evil, EVIL, 'bash', rep)
-        names = {n for n, _, _ in items}
+        names = {n for n, _, _, _ in items}
         for want in ('9malware', '9ghost', '9canary', '9syntax', '9depcheck',
                      '9distrotest', '9simnet', '9impact'):
             self.assertIn(want, names)
-        levels = {n: l for n, l, _ in items}
+        levels = {n: l for n, l, _, _ in items}
         self.assertEqual(levels['9canary'], 'ok')
         self.assertIn(levels['9payload'], ('high', 'crit'))
 
