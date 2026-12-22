@@ -391,14 +391,23 @@ def script_commands(text, lang):
         for m in re.finditer(r"require\(['\"]([^'\"./]+)", text):
             cmds.add(m.group(1))
     else:
+        # Loop variables are not commands.
+        loop_vars = set(re.findall(r'\bfor\s+([A-Za-z_]\w*)\s+in\b', text))
         for line in text.splitlines():
-            line = line.split('#', 1)[0] if not line.lstrip().startswith('#!') else ''
+            if line.lstrip().startswith('#'):
+                continue
+            line = line.split('#', 1)[0]
+            line = re.sub(r'(["\'])(?:(?!\1).)*\1', ' ', line)   # drop quoted strings
             for tok in re.split(r'[|;&()<>\s]+', line):
                 if not tok or '=' in tok.split('/')[0] and not tok.startswith('/'):
                     continue
-                base = tok.split('/')[-1]
+                if '/' in tok or tok.startswith(('~', '$', '-')) or tok in loop_vars:
+                    continue                                    # paths, vars, flags
+                base = tok
                 if re.match(r'^[A-Za-z_][\w.+-]*$', base) and base not in BUILTIN_WORDS \
-                        and not base.startswith('$'):
+                        and not re.search(r'\.(txt|csv|sh|conf|img|gz|lic|log|out|md|json|'
+                                          r'png|jpg|so|deb|tar|zip|bak|old|new|sha\d*|'
+                                          r'service|unit)$', base, re.I):
                     cmds.add(base)
     return cmds
 
@@ -1817,7 +1826,9 @@ def test_items(path, text, lang, rep):
                   f'{len(dist)} portability finding(s)' if dist else 'portable',
                   min(100, len(dist) * 12)))
     # dynamic — derived from the single instrumented run
-    nw, wr, ex = len(t.get('net', [])), len(t.get('writes', [])), len(t.get('exec', []))
+    nw, ex = len(t.get('net', [])), len(t.get('exec', []))
+    fs_new = ghost.get('fs', {})
+    wr = len(t.get('writes', [])) or len(fs_new.get('new', [])) + len(fs_new.get('changed', []))
     canary = len(t.get('canary', [])) + len(ghost.get('canary_hits', [])) + \
         (1 if 'CANARY' in ghost.get('out', '').upper() else 0)
     glevel = 'high' if canary else 'warn' if nw or wr else 'ok'
@@ -1853,8 +1864,8 @@ def cmd_test(args):
     print(f'9test — {path.name} ({lang}): running all analyzers…')
     rep = build_report(path, text, lang)
     items = test_items(path, text, lang, rep)
-    for name, level, detail in items:
-        print(f'  {name:<14} {level.upper():<5} {detail}')
+    for name, level, detail, score in items:
+        print(f'  {name:<14} {level.upper():<5} {score:>3}%  {detail}')
     open_gui(path.name, rep, items)
 
 
