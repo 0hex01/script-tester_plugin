@@ -15,6 +15,7 @@ available (syscall-level observation); everything else degrades cleanly.
 ### From the tarball
 
 ```sh
+wget https://github.com/0hex01/script-tester_plugin/raw/master/9lab-1.0.tar.gz
 tar -xzf 9lab-1.0.tar.gz
 cd 9lab-1.0
 ```
