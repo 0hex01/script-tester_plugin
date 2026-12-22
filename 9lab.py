@@ -73,8 +73,8 @@ RULES = {
         (r'systemctl\s+(enable|is-enabled|cat\s)|/etc/systemd/system|~?/\.config/systemd', 'high',
          'installs or enables a systemd unit'),
         (r'>>?\s*/etc/rc\.local|rc\.local', 'high', 'modifies rc.local'),
-        (r'>>?\s*~?/?\.?(bashrc|bash_profile|profile|zshrc|zprofile|xinitrc|xprofile)', 'warn',
-         'appends to a shell startup file'),
+        (r'>>?\s*["\']?[^ ;|>]*\.?(bashrc|bash_profile|profile|zshrc|zprofile|xinitrc|xprofile)\b',
+         'warn', 'appends to a shell startup file'),
         (r'/etc/profile\.d|/etc/init\.d|/etc/update-motd\.d', 'warn', 'writes a login/init hook'),
         (r'\.config/autostart', 'warn', 'adds a desktop autostart entry'),
         (r'/etc/udev/rules\.d', 'high', 'adds a udev rule'),
@@ -326,11 +326,19 @@ def error_checks(text, lang):
     found = []
     n = len(text.splitlines())
     if lang == 'bash' and n >= 10:
+        lines = text.splitlines()
+        first_risky = 0
+        for i, l in enumerate(lines, 1):
+            if re.search(r'\b(rm|cp|mv|curl|wget|apt|install)\b', l):
+                first_risky = i
+                break
         if not re.search(r'^\s*set\s+-[a-zA-Z]*e', text, re.M):
-            found.append(('warn', 0, 'no "set -e": failures run on silently', ''))
-        if re.search(r'\b(rm|cp|mv|curl|wget|apt|install)\b', text) and not re.search(
-                r'\btrap\b', text):
-            found.append(('low', 0, 'mutating commands without a trap for cleanup', ''))
+            found.append(('warn', first_risky or 1,
+                          'no "set -e": failures run on silently', ''))
+        if first_risky and not re.search(r'\btrap\b', text):
+            found.append(('low', first_risky,
+                          'mutating commands without a trap for cleanup',
+                          lines[first_risky - 1].strip()[:90]))
     if lang == 'python':
         risky = len(re.findall(r'\b(open|os\.remove|shutil\.|requests\.|urllib|subprocess)\b', text))
         tries = len(re.findall(r'\btry\s*:', text))
@@ -897,8 +905,11 @@ def cmd_depcheck(args):
 
 def depscan_findings(text):
     found = []
-    if re.search(r'(curl|wget)[^|;&]*\|\s*(sudo\s+)?(apt|dpkg|rpm|pacman|pip|npm|gem|dpkg)', text):
-        found.append(('high', 0, 'piped remote content into a package manager', ''))
+    pipe = re.search(r'(curl|wget)[^|;&]*\|\s*(sudo\s+)?(apt|dpkg|rpm|pacman|pip|npm|gem|dpkg)', text)
+    if pipe:
+        n = text[:pipe.start()].count('\n') + 1
+        found.append(('high', n, 'piped remote content into a package manager',
+                      text.splitlines()[n - 1].strip()[:90]))
     for m in re.finditer(r'(apt(-get)?|pip3?|npm|gem|dnf|yum|pacman|zypper|apk)\s+(install|add)\s+'
                          r'([-\w .@/]+)', text):
         pkgs = m.group(4).split()
@@ -1692,6 +1703,16 @@ def render_text_report(name, rep):
     for n in ghost.get('trace', {}).get('net', [])[:4]:
         out.append(f'    [WARN] External connection blocked → {n}')
     out.append('    [OK] Analysis environment destroyed')
+    detail = [(cat, f) for cat in allf for f in allf[cat]
+              if SEV_RANK.get(f[0], 0) >= SEV_RANK['warn'] or f[0] == 'info' and False]
+    if detail:
+        out.append('\n  Detailed findings — possibly bad code')
+        order = {'crit': 0, 'high': 1, 'warn': 2, 'low': 3, 'info': 4, 'ok': 5}
+        for cat, (sev, n, label, excerpt) in sorted(
+                detail, key=lambda c: (order.get(c[1][0], 9), c[1][1])):
+            out.append(f'    [{SEV_TAG[sev]:5}] {cat}:{n or "-"}  {label}')
+            if excerpt:
+                out.append(f'             | {excerpt}')
     out.append('\n  Scores are heuristics, not malware verdicts.')
     return '\n'.join(out)
 
