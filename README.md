@@ -24,6 +24,7 @@ Then either let Terminal9 do it — inside any Terminal9 pane:
 
 ```sh
 plugin /path/to/9lab-1.0/9lab.bash
+9full suspect.sh # run the plugin — full analysis + report window
 ```
 
 or copy the bundle manually (equivalent to `make install`):
