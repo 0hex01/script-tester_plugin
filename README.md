@@ -15,24 +15,20 @@ available (syscall-level observation); everything else degrades cleanly.
 ### From the tarball
 
 ```sh
-wget https://github.com/0hex01/script-tester_plugin/raw/master/9lab-1.0.tar.gz
-tar -xzf 9lab-1.0.tar.gz
-cd 9lab-1.0
+wget https://github.com/0hex01/script-tester_plugin/raw/master/9lab-1.3.tar.gz
+tar -xzf 9lab-1.3.tar.gz
+cd 9lab-1.3
 ```
 
 Then either let Terminal9 do it — inside any Terminal9 pane:
 
 ```sh
-plugin /path/to/9lab-1.0/9lab.bash
+sudo -k && plugin "$PWD/9lab.bash"
+9lab
 9full suspect.sh # run the plugin — full analysis + report window
 ```
 
-or copy the bundle manually (equivalent to `make install`):
-
-```sh
-mkdir -p ~/.config/terminal9/plugins
-cp 9lab.bash 9lab.py 9lab-report.so ~/.config/terminal9/plugins/
-```
+For installation outside Terminal9, run `make install` as your desktop user and enter your sudo password when prompted.
 
 The tarball ships a prebuilt x86-64 `9lab-report.so` (the GTK report
 window). On another architecture — or if you simply prefer — rebuild it
@@ -60,7 +56,7 @@ make install    # copies the bundle into ~/.config/terminal9/plugins
 
 | Command | Functionality |
 |---|---|
-| `9malware script.sh` | Malicious commands and code patterns |
+| `9malware file` | Offline malware hashes, optional ClamAV, script patterns and compiled-file indicators |
 | `9intent script.sh` | What the script appears designed to do |
 | `9obfuscation script.sh` | Encoded/concealed commands |
 | `9deobfuscate script.sh` | Decode base64/hex/octal without executing |
@@ -150,7 +146,7 @@ Chaos-test your own scripts:
 Full battery plus the GTK monitor dashboard:
 
 ```sh
-9full suspect.sh     # every analyzer, then opens the report window
+9full suspect.sh     # opens a live dashboard and runs the checks
 9test suspect.sh     # straight to the dashboard — one gauge per command
 ```
 
@@ -177,10 +173,52 @@ External tools integrate when installed: `shellcheck` (bash), `bandit`
 
 ## GTK report window
 
-`9test` and `9report --gui` open `9lab-report.so` — a native plugin window
-(ABI v1, id `9lab-1.0`) showing headline scores, one colored monitor card
-per command with its individual risk level, behavioral findings and the
-static findings list.
+Run `9lab` or `9Lab` first in each Terminal9 pane to load the plugin. After authentication it prints only `9lab loaded`. Use `9lab --dashboard` to reopen the latest dashboard. After a successful invocation, `9help` includes the 9Lab commands in that pane. Use `9lab script.sh` to review a
+script without running it. `9lab --help` lists commands. `9test script.sh`
+and `9report script.sh --gui` include the sandbox checks when available.
+Use `sudo -k` before `plugin` to clear any cached password. Terminal9 authenticates after confirmation. Loading commands with `9lab` requests a separate fresh password. On XFCE/X11, the dashboard opens beside the launching terminal. The analysis commands run as your desktop user without sudo.
+`9full script.sh` opens the dashboard immediately. A blinking cursor
+beside **9full running** marks the analysis in progress. The same window
+shows the source preview and then the finished report. In an interactive
+pane, `9full` streams the report in the pane where you started it and saves
+it to the displayed log path. The shell prompt returns after the checks finish.
+Redirected output omits the blinking indicator.
+`9full` asks what the input should do. Press Enter if unknown. For unattended
+use, pass `--purpose "Install a font"` or `--purpose ""` to skip the question.
+Redirected runs skip the prompt. Local keyword rules flag sensitive actions
+that the stated task does not explain. High and critical findings stay in the
+first review group. All findings and the original scores remain visible.
+
+Use `9full file --sha256 HEX` with the publisher's trusted 64-digit SHA-256
+for the primary file. A mismatch limits scripts to source review. Programs and
+packages always receive static inspection. Without a reference, the report
+shows the computed digest and marks it unverified.
+
+The launching pane shows the same numbered monitor results, score labels,
+source excerpts, explanations and skipped checks as the dashboard. During a
+quiet part of a running analysis, `checking` blinks in that terminal. Large
+reports have page controls within each monitor. If Terminal9 does not confirm
+that the report window opened, the launching pane prints the diagnostic log path.
+
+`9full new.sh old.sh` includes a comparison against the older version. The report and test monitors share a sandbox observation. Each analyzer runs to completion. Individual sandbox trials have time limits so a hanging program cannot block later checks. The output identifies trials that reach their limit.
+
+`9scan`, `9lab`, `9test`, `9report` and `9full` also accept executables, AppImages,
+Debian packages, archives and other files. Static inspection includes a SHA-256
+digest, permissions, format identification and available metadata. Depending on
+the format it uses file, readelf, dpkg-deb, unsquashfs or 7z. The report gives
+reasons for unavailable checks. Binary inspection does not run or install the
+input. Risk reflects observed file properties. Source quality is unavailable.
+
+During quiet foreground checks, `checking` blinks at the output cursor after
+half a second. It clears when output resumes or the command ends.
+
+Each monitor has the same number as its text section below the gauges.
+Findings include source lines, code and explanations. Runtime observations
+list matching resource references as related code. Process-wide measurements
+explain why they have no line. **Not run** entries give the reason for each skip.
+
+Risk ratings are Info (0–9), Warn (10–34), Moderate (35–69) and Severe (70–100).
+Quality ratings are Poor (0–49), Moderate (50–69), Good (70–89) and Excellent (90–100).
 
 ## Files
 
@@ -192,3 +230,33 @@ static findings list.
 ## License
 
 MIT — 0hex01 (Michael McClure)
+
+## Malware checks
+
+Run `9malware file` for a static terminal check or `9lab file` for a static dashboard.
+`9scan`, `9report`, `9test` and `9full` also include malware results. The latter
+three can perform sandbox trials on scripts. A bundled hash match or ClamAV
+detection sets the risk score to 100 and restricts those reports to static review.
+
+9Lab checks the exact file against 6,162 SHA-256 hashes from the published
+[ESET investigation data](https://github.com/eset/malware-ioc/tree/b32ec0c4fba9c45421d72749fe09ae8b703d318f).
+The compressed database contains the original BSD license and attribution.
+This offline snapshot covers specific sample versions. For broader signature
+coverage, 9Lab also uses `clamscan` when available with a local ClamAV database.
+The report identifies missing scanners and failed checks. No file is uploaded.
+
+For ELF, AppImage, Windows and generic binaries, 9Lab looks for combinations
+of embedded ASCII or UTF-16LE strings and shows byte offsets in hexadecimal.
+It also checks ELF memory permissions when `readelf` is available. These are
+review clues. Legitimate software can contain the same patterns, and unfamiliar
+or packed malware may produce no warnings. The built-in hash and byte checks
+inspect the supplied file itself. ClamAV can inspect supported archive contents
+within its configured limits.
+
+## What this script does
+
+Script reports end with a plain-language summary of inferred actions and their
+first matching lines. When sandbox observations are available, the summary also
+shows the exit result, file changes and network attempts. The same summary is
+included in the terminal, dashboard, HTML and JSON reports. Conditions, indirect
+calls and generated code can change what actually runs.
