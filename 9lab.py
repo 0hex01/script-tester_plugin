@@ -3278,7 +3278,10 @@ def main(argv):
         sys.exit(f'9lab: unknown command {argv[0]}')
     installing = argv[0] in ('install', 'plugin-install')
     if argv == ['lab']:
-        authenticate()
+        # Inside a 9sandbox pane sudo cannot run (no_new_privs) and there is
+        # no privilege to gate; skip the load-time password check.
+        if os.environ.get('TERMINAL9_SANDBOX') != '1':
+            authenticate()
         return 0
     if installing:
         authenticate(terminal9_install=argv[0] == 'plugin-install')
