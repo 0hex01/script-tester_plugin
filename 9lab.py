@@ -1,4 +1,4 @@
-"""Terminal9 9lab — Script Security and Testing Laboratory, version 1.3.
+"""Terminal9 9lab — Script Security and Testing Laboratory, version 1.4.
 
 A bash-plugin engine: the 9lab.bash launcher exposes the 9* commands and each
 dispatches to a subcommand here. Static analysis is pure Python; dynamic tests
@@ -34,14 +34,14 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.3'
+VERSION = '1.4'
 ROOT = Path(__file__).resolve().parent
 XDG_DATA = Path(os.getenv('XDG_DATA_HOME') or Path.home() / '.local/share')
 DATA = XDG_DATA / 'terminal9' / '9lab'
 RUNS = DATA / 'runs'
 PLUGINS = Path(os.getenv('XDG_CONFIG_HOME') or Path.home() / '.config') / 'terminal9' / 'plugins'
 SO_NAME = '9lab-report.so'
-PLUGIN_ID = '9lab-1.3'
+PLUGIN_ID = '9lab-1.4'
 RUN_TIMEOUT = 20
 BWRAP = '/usr/bin/bwrap'
 
@@ -3143,8 +3143,8 @@ def install():
         for name in files:
             shutil.copyfile(ROOT / name, stage / name)
         (stage / manifest).write_text(
-            'terminal9-plugin-cleanup-v1\n# 9lab 1.3\n' +
-            ''.join(f'file {n}\n' for n in files if n != '9lab.bash'))
+            'terminal9-plugin-cleanup-v1\n# 9lab 1.4\n' +
+            ''.join(f'file {n}\n' for n in files if n != '9lab.bash') + 'data 9lab\n')
         for name in [manifest, *files]:
             os.replace(stage / name, PLUGINS / name)
 

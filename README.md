@@ -17,7 +17,7 @@ available (syscall-level observation); everything else degrades cleanly.
 ```sh
 wget https://github.com/0hex01/script-tester_plugin/raw/master/9lab-1.3.tar.gz
 tar -xzf 9lab-1.3.tar.gz
-cd 9lab-1.3
+cd 9lab-1.4
 ```
 
 Then either let Terminal9 do it — inside any Terminal9 pane:
