@@ -13,8 +13,35 @@ _9lab_install_bundle() {
     /usr/bin/python3 -I "$root/9lab.py" plugin-install || return 1
 }
 
+_9lab_write_cleanup_manifest() {
+    local plugin_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
+    local manifest=$plugin_dir/9lab.bash.manifest temporary
+    [[ -d $plugin_dir && ! -L $plugin_dir ]] || return 0
+    if [[ -e $manifest && ( ! -f $manifest || ! -w $manifest ||
+          -L $manifest || -d $manifest ) ]]; then
+        printf '9lab: unsafe plugin cleanup manifest path: %s\n' \
+            "$manifest" >&2
+        return 1
+    fi
+    temporary=$(mktemp "$plugin_dir/.9lab-cleanup.XXXXXX") || return 1
+    {
+        printf 'terminal9-plugin-cleanup-v1\n'
+        printf '# 9lab 1.4\n'
+        printf 'file 9lab.py\n'
+        printf 'file 9lab-report.so\n'
+        printf 'file 9lab-eset.sha256.gz\n'
+        printf 'data 9lab\n'
+    } > "$temporary" &&
+        mv -f -- "$temporary" "$manifest" || {
+            rm -f -- "$temporary"
+            printf '9lab: could not register the plugin cleanup manifest.\n' >&2
+            return 1
+        }
+}
+
 if [[ ${FUNCNAME[1]-} == plugin && -n ${source_file-} ]]; then
     _9lab_install_bundle "$source_file" || return 1
+    _9lab_write_cleanup_manifest || return 1
     printf 'Run 9lab to load the plugin before using it in each Terminal9 pane.\n'
 elif [[ ! -f $_9lab_dir/9lab.py ]]; then
     printf '9lab: incomplete installation. Reinstall with plugin from the full bundle.\n' >&2
